@@ -1,0 +1,47 @@
+name: Notion Daily Log Action
+description: Sync GitHub push commits into a Notion daily log database page.
+author: Cadi
+
+inputs:
+  notion-token:
+    description: Notion integration token
+    required: true
+  notion-database-id:
+    description: Notion database ID for the daily log
+    required: true
+  timezone:
+    description: IANA timezone used to calculate the business day
+    required: false
+    default: Asia/Seoul
+  cutoff-hour:
+    description: Local hour before which commits are assigned to the previous business day
+    required: false
+    default: "5"
+  title-property-name:
+    description: Notion title property name
+    required: false
+    default: 이름
+  date-property-name:
+    description: Notion date property name
+    required: false
+    default: 날짜
+  commit-count-property-name:
+    description: Notion number property name used for appended commit count
+    required: false
+    default: 커밋 수
+  case-study-property-name:
+    description: Notion checkbox property name
+    required: false
+    default: CaseStudy 여부
+
+runs:
+  using: node20
+  main: dist/index.js
+
+outputs:
+  appended-count:
+    description: Number of newly appended commits
+
+branding:
+  icon: book-open
+  color: blue

@@ -1,0 +1,34 @@
+{
+  "name": "notion-daily-log-action",
+  "version": "1.0.0",
+  "description": "Reusable GitHub Action that writes push commits into a Notion daily log database.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "ncc build src/index.ts -o dist",
+    "clean": "rimraf dist",
+    "package": "npm run clean && npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "github-action",
+    "notion",
+    "daily-log",
+    "typescript"
+  ],
+  "author": "Cadi",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@actions/core": "^1.11.1",
+    "@actions/github": "^6.0.1",
+    "@notionhq/client": "^2.2.15"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.57",
+    "@vercel/ncc": "^0.38.3",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.8.3"
+  }
+}
