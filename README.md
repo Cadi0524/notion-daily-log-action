@@ -68,7 +68,7 @@ Notion integration 설정도 필요합니다.
 
 workflow 재실행이나 중복 push가 발생해도 같은 commit이 두 번 기록되지 않도록 SHA 기준으로 검사합니다.
 
-- 기존 `AUTO_COMMIT_LOG` 내용에서 full SHA를 검색
+- 기존 `AUTO_COMMIT_LOG` 내용에 저장된 SHA 메타데이터를 기준으로 중복 검사
 - 같은 SHA가 이미 있으면 skip
 - skip된 커밋은 `커밋 수`에 반영하지 않음
 
@@ -77,9 +77,8 @@ workflow 재실행이나 중복 push가 발생해도 같은 commit이 두 번 �
 각 커밋은 `AUTO_COMMIT_LOG` 토글 아래에 아래 형태로 기록됩니다.
 
 ```text
-- [2026-05-12] input: 메뉴 키보드 내비게이션 추가
+- input: 메뉴 키보드 내비게이션 추가
   Repo: project-a
-  SHA: abc1234 (full: abc1234567890...)
   Why: ...
   Done: ...
   Remaining: ...
@@ -91,6 +90,7 @@ workflow 재실행이나 중복 push가 발생해도 같은 commit이 두 번 �
 - 나머지 줄 -> 본문
 - 본문이 있으면 줄바꿈을 최대한 유지해서 문단 단위로 기록
 - `Why`, `Done`, `Remaining` 같은 소제목은 별도 파싱 없이 안전하게 텍스트로 추가
+- SHA는 화면에 노출하지 않고, 내부 중복 방지용 메타데이터로만 저장
 
 ## 입력값
 

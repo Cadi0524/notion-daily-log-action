@@ -35162,8 +35162,12 @@ function splitCommitMessage(message) {
     const body = rest.join("\n").trim();
     return { title, body };
 }
-function getRepoName() {
-    return github.context.repo.repo || process.env.GITHUB_REPOSITORY?.split("/")[1] || "unknown-repo";
+function getRepoInfo() {
+    const [ownerFromEnv, repoFromEnv] = (process.env.GITHUB_REPOSITORY ?? "").split("/");
+    return {
+        owner: github.context.repo.owner || ownerFromEnv || "unknown-owner",
+        name: github.context.repo.repo || repoFromEnv || "unknown-repo",
+    };
 }
 function chunkRichText(text) {
     if (!text) {
@@ -35178,12 +35182,12 @@ function chunkRichText(text) {
     }
     return chunks;
 }
-function paragraphBlock(text) {
+function paragraphBlock(text, extraRichText = []) {
     return {
         object: "block",
         type: "paragraph",
         paragraph: {
-            rich_text: chunkRichText(text),
+            rich_text: [...chunkRichText(text), ...extraRichText],
         },
     };
 }
@@ -35216,10 +35220,23 @@ function buildInitialPageBlocks() {
         toggleBlock(AUTO_COMMIT_LOG_TOGGLE_TITLE),
     ];
 }
-function buildCommitBlocks(commit, repoName, businessDate) {
+function buildHiddenShaMetadata(commitUrl) {
+    return [
+        {
+            type: "text",
+            text: {
+                content: "\u200B",
+                link: {
+                    url: commitUrl,
+                },
+            },
+        },
+    ];
+}
+function buildCommitBlocks(commit, repoInfo) {
     const { title, body } = splitCommitMessage(commit.message);
-    const shortSha = commit.id.slice(0, 7);
-    const titleLine = `[${businessDate}] ${title}`;
+    const titleLine = title;
+    const commitUrl = `https://github.com/${repoInfo.owner}/${repoInfo.name}/commit/${commit.id}`;
     const bodyLines = body
         ? body.split(/\n/).map((line) => paragraphBlock(line))
         : [];
@@ -35230,8 +35247,7 @@ function buildCommitBlocks(commit, repoName, businessDate) {
             bulleted_list_item: {
                 rich_text: chunkRichText(titleLine),
                 children: [
-                    paragraphBlock(`Repo: ${repoName}`),
-                    paragraphBlock(`SHA: ${shortSha} (full: ${commit.id})`),
+                    paragraphBlock(`Repo: ${repoInfo.name}`, buildHiddenShaMetadata(commitUrl)),
                     ...bodyLines,
                 ],
             },
@@ -35262,6 +35278,12 @@ async function getAllDescendantText(notion, blockId) {
             const richText = block[type]?.rich_text;
             if (Array.isArray(richText)) {
                 parts.push(richText.map((item) => item.plain_text ?? "").join(""));
+                for (const item of richText) {
+                    const href = item?.href ?? item?.text?.link?.url;
+                    if (typeof href === "string") {
+                        parts.push(href);
+                    }
+                }
             }
             if (block.has_children) {
                 await walk(block.id);
@@ -35364,7 +35386,7 @@ async function resolvePageContext(notion, inputs, businessDate) {
     }
     return { page, toggleBlockId };
 }
-async function appendCommitsForBusinessDate(notion, inputs, businessDate, commits, repoName) {
+async function appendCommitsForBusinessDate(notion, inputs, businessDate, commits, repoInfo) {
     const pageContext = await resolvePageContext(notion, inputs, businessDate);
     const existingText = await getAllDescendantText(notion, pageContext.toggleBlockId);
     const commitsToAppend = commits.filter((commit) => !existingText.includes(commit.id));
@@ -35375,7 +35397,7 @@ async function appendCommitsForBusinessDate(notion, inputs, businessDate, commit
     if (commitsToAppend.length === 0) {
         return 0;
     }
-    const blocks = commitsToAppend.flatMap((commit) => buildCommitBlocks(commit, repoName, businessDate));
+    const blocks = commitsToAppend.flatMap((commit) => buildCommitBlocks(commit, repoInfo));
     await notion.blocks.children.append({
         block_id: pageContext.toggleBlockId,
         children: blocks,
@@ -35416,13 +35438,13 @@ async function run() {
             core.info("No commits found in this push payload. Nothing to sync.");
             return;
         }
-        const repoName = getRepoName();
+        const repoInfo = getRepoInfo();
         const grouped = groupCommitsByBusinessDate(commits, inputs.timezone, inputs.cutoffHour);
         const notion = new client_1.Client({ auth: inputs.notionToken });
         let appendedTotal = 0;
         for (const [businessDate, dayCommits] of grouped.entries()) {
             core.startGroup(`Syncing ${dayCommits.length} commit(s) for business date ${businessDate}`);
-            appendedTotal += await appendCommitsForBusinessDate(notion, inputs, businessDate, dayCommits, repoName);
+            appendedTotal += await appendCommitsForBusinessDate(notion, inputs, businessDate, dayCommits, repoInfo);
             core.endGroup();
         }
         core.setOutput("appended-count", String(appendedTotal));
